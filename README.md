@@ -54,4 +54,4 @@ Distributed under the MIT License. See `LICENSE` for more information.
 
 ---
 **Developed by Moura**
-[moura.in.net](http://moura.in.net)
+[moura.in.net](https://moura.in.net)
