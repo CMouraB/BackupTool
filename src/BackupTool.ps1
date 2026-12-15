@@ -167,7 +167,7 @@ $itemSobre.Add_Click({
     
     $linkSite = New-Object System.Windows.Forms.LinkLabel
     $linkSite.Text = "moura.in.net"; $linkSite.Location = New-Object System.Drawing.Point(20, 170); $linkSite.AutoSize = $true
-    $linkSite.Add_LinkClicked({ [System.Diagnostics.Process]::Start("http://moura.in.net") })
+    $linkSite.Add_LinkClicked({ [System.Diagnostics.Process]::Start("https://moura.in.net") })
     $frmSobre.Controls.Add($linkSite)
 
     $linkPrivacy = New-Object System.Windows.Forms.LinkLabel
@@ -196,6 +196,25 @@ $btnExecutar.Add_Click({
     if ($txtOrigem.Text.Trim().TrimEnd('\') -eq $txtDestino.Text.Trim().TrimEnd('\')) { [System.Windows.Forms.MessageBox]::Show($t.MsgSame, "Erro", 0, 16); return }
     if (-not (Test-Path $txtOrigem.Text)) { [System.Windows.Forms.MessageBox]::Show($t.MsgNoSource, "Erro", 0, 16); return }
 
+    # Validate ignore patterns so text from the field cannot become extra robocopy switches
+    $ignorePatterns = @()
+    if (-not [string]::IsNullOrWhiteSpace($txtIgnore.Text)) {
+        foreach ($token in ($txtIgnore.Text -split '[\s,;]+' | Where-Object { $_ })) {
+            if ($token -notmatch '^\*?\.[A-Za-z0-9]+$') {
+                [System.Windows.Forms.MessageBox]::Show("Invalid ignore pattern: $token`nUse extensions like *.tmp *.log", "Erro", 0, 16); return
+            }
+            if ($token.StartsWith(".")) { $token = "*" + $token }
+            $ignorePatterns += $token
+        }
+    }
+
+    # Mirror mode deletes extra files in the destination, so confirm source, destination and mode first
+    if ($chkMirror.Checked) {
+        $confirmText = "$($t.LblOrigem) $($txtOrigem.Text)`n$($t.LblDestino) $($txtDestino.Text)`n`n$($t.ChkMirror)`n`nContinue?"
+        $answer = [System.Windows.Forms.MessageBox]::Show($confirmText, "BackupTool", [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Warning)
+        if ($answer -ne [System.Windows.Forms.DialogResult]::Yes) { return }
+    }
+
     $btnExecutar.Enabled = $false; $btnOpenLog.Enabled = $false; $lblStatus.Text = $t.StatusWait; $lblStatus.ForeColor = "Orange"; $txtLog.Text = ""
     [System.Windows.Forms.Application]::DoEvents()
 
@@ -206,7 +225,7 @@ $btnExecutar.Add_Click({
     if ($dst.EndsWith("\")) { $dst += "\" }
     
     $modoCopia = if ($chkMirror.Checked) { "/MIR" } else { "/E", "/XO" }
-    $ignoreArgs = if ($txtIgnore.Text) { "/XF " + $txtIgnore.Text } else { "" }
+    $ignoreArgs = if ($ignorePatterns.Count -gt 0) { "/XF " + (($ignorePatterns | ForEach-Object { '"' + $_ + '"' }) -join " ") } else { "" }
     
     # Execução Direta (Sem Estimativa Previa) para maxima performance
     $script:lastLogFile = "$env:TEMP\BackupLog_$(Get-Date -Format 'yyyyMMdd_HHmmss').txt"
